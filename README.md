@@ -1,6 +1,6 @@
 # linux-ime-fcitx
 
-让 Linux 上的 Minecraft（Fabric）文本框支持 **fcitx5** 输入法（中文 / 日文 / 韩文）。
+让 Linux 上的 Minecraft（Fabric **或** NeoForge）文本框支持 **fcitx5** 输入法（中文 / 日文 / 韩文）。
 
 本模组通过 fcitx5 的 D-Bus portal（`org.freedesktop.portal.Fcitx`）连接输入法，
 并把预编辑与候选词**全部交给客户端自绘**——fcitx5 自身不再弹出候选窗，
@@ -12,16 +12,17 @@
 | --- | --- |
 | Minecraft | 26.2 |
 | Fabric Loader | >= 0.19.3 |
+| NeoForge | >= 26.2.0.88 |
 | Java | >= 25 |
 | fcitx5 | 已运行，并启用 D-Bus portal |
 
 > 该 Minecraft/Fabric 组合使用 **official（Mojang 官方）命名空间**运行，
-> 因此本模组无需 intermediary 重映射。
+> 因此本模组无需 intermediary 重映射，单个 jar 同时适配 Fabric 与 NeoForge。
 
 ## 安装
 
-1. 安装 Fabric Loader（26.2）。
-2. 把 `linux-ime-fcitx-1.0.0.jar` 放进 `.minecraft/mods`。
+1. 安装 Fabric Loader（>= 0.19.3）或 NeoForge（>= 26.2.0.88）。
+2. 把 `linux-ime-fcitx-mc26.x-<version>.jar` 放进 `.minecraft/mods`。
 3. 启动游戏，在任意文本框（聊天、命令、告示牌等）中即可用输入法输入。
 
 无需额外配置。
@@ -33,38 +34,46 @@
   命令输入框等底部场景不会再看不到。
 - **输入法提示**：显示 fcitx 的 aux 文本（如切换输入法时的「拼音 / en」）。
 - **Esc 行为**：输入未完成时按一次 Esc 清空组词与自绘 UI，再按一次才关闭界面。
+- **多输入控件支持**：单行文本框、多行文本框（服务端对话框）、告示牌均已适配。
 
 ## 从源码构建
 
-工程为标准的 Fabric Loom 项目：
+工程为多加载器 Gradle 工程（common / fabric / neoforge / universal 四子项目）：
 
 ```bash
 # 构建，产物在 build/libs/
 ./gradlew build
 
-# 构建并复制到 mods 目录
+# 构建并复制到两个测试客户端的 mods 目录
 ./gradlew deploy
+
+# 只复制到指定目录（单加载器 / 自定义路径）
+./gradlew deploy -PversionsDir=/path/to/.minecraft/versions
 ```
 
-`deploy` 默认复制到 `/mnt/ssd/MC/.minecraft/versions/26.2-Fabric/mods`，
-可用属性覆盖：
-
-```bash
-./gradlew deploy -PmodsDir=/path/to/.minecraft/mods
-```
+`deploy` 默认复制到 `/mnt/media/game/mc/main/.minecraft_dev/versions/26.2-{Fabric,NeoForge}/mods`，
+可用 `-PversionsDir=` 覆盖版本根目录。
 
 ## 项目结构
 
 ```
-src/main/java/linuxime/
-  LinuxImeMod.java          模组入口（Fabric 客户端初始化）
-  FcitxIntegration.java     输入法集成与候选框渲染
-  fcitx/FcitxClient.java    fcitx5 D-Bus 客户端
-  dbus/                     自实现的 D-Bus 协议栈
-  mixin/                    EditBox / Screen 注入
-src/main/resources/
+build-logic/                  Gradle 约定插件（multiloader-common / multiloader-loader）
+common/src/main/java/linuxime/
+  FcitxIntegration.java       输入法集成与候选框渲染
+  fcitx/FcitxClient.java      fcitx5 D-Bus 客户端
+  dbus/                       自实现的 D-Bus 协议栈
+  mixin/                      EditBox / Screen / Sign 注入
+common/src/main/resources/
+  linux-ime-fcitx.mixins.json Mixin 配置（common，两个加载器共用）
+fabric/src/main/java/linuxime/fabric/
+  LinuxImeFabricClient.java   Fabric 客户端入口
+fabric/src/main/resources/
   fabric.mod.json
-  linux-ime-fcitx.client.mixins.json
+neoforge/src/main/java/linuxime/neoforge/
+  LinuxImeNeoForgeClient.java NeoForge 客户端入口
+neoforge/src/main/resources/
+  META-INF/neoforge.mods.toml
+universal/build.gradle        合并 jar + verifyUniversalJar
 ```
 
 ## 许可证

@@ -22,7 +22,7 @@ loom {
 }
 
 def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
-['apiElements', 'runtimeElements', 'sourcesElements', 'javadocElements', 'modCompileClasspath'].each { variant ->
+['apiElements', 'runtimeElements', 'sourcesElements', 'modCompileClasspath'].each { variant ->
     configurations.named(variant) {
         attributes {
             attribute(loaderAttribute, 'fabric')
