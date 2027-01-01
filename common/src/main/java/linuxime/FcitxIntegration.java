@@ -34,12 +34,16 @@ public final class FcitxIntegration {
     private static final ConcurrentLinkedQueue<String> COMMITS = new ConcurrentLinkedQueue();
     private static final AtomicReference<PreeditUpdate> PENDING_PREEDIT = new AtomicReference();
     private static TextTarget active;
-    private static TextTarget last;
+    private static volatile boolean contextFocused;
+    private static boolean logNextKey;
     private static boolean ready;
     private static volatile boolean swallowChar;
     private static volatile boolean composing;
     /** User-controlled master switch: the IME only engages after the toggle key is pressed. */
     private static volatile boolean enabled;
+    private static final long TOGGLE_NOTICE_NANOS = 1_200_000_000L;
+    private static long toggleNoticeUntil;
+    private static boolean showingToggleNotice;
     private static volatile FcitxClient.UiState ui;
     private static volatile String clientPreedit = "";
     private static volatile String lastFocusedClass = "";
@@ -92,6 +96,11 @@ public final class FcitxIntegration {
                 return;
             }
         }
+    }
+
+    /** Screens such as signs own a text helper rather than a focused EditBox. */
+    public interface TextTargetProvider {
+        TextTarget linuxime$target();
     }
 
     public interface TextTarget {
@@ -151,9 +160,9 @@ public final class FcitxIntegration {
             PENDING_PREEDIT.set(new PreeditUpdate((String)text, (int)cursor));
         });
         FCITX.setOnFocusOut(() -> {
-            composing = false;
-            clientPreedit = "";
-            PENDING_PREEDIT.set(new PreeditUpdate("", 0));
+            contextFocused = false;
+            clearUi();
+            ImeLog.info("fcitx NotifyFocusOut");
         });
         FCITX.setOnUi(u -> {
             ui = u;
@@ -183,15 +192,28 @@ public final class FcitxIntegration {
         if (!ready || !ImeKeyBinding.isToggleKey(event)) {
             return false;
         }
-        enabled = !enabled;
         if (enabled) {
-            ImeLog.info("ime activated (toggle key)");
-        } else {
+            // Deactivate: clear UI and drop target
+            enabled = false;
             FcitxIntegration.clearUi();
             FCITX.reset();
+            if (contextFocused) FCITX.focusOut();
+            contextFocused = false;
+            swallowChar = false;
             active = null;
             ImeLog.info("ime deactivated (toggle key)");
+        } else {
+            TextTarget target = FcitxIntegration.focusedTarget();
+            enabled = true;
+            if (target != null) {
+                enabled = activate(target);
+            } else {
+                // The next text input event will acquire focus.
+                ImeLog.info("ime activated (toggle key), waiting for focused input");
+            }
         }
+        toggleNoticeUntil = System.nanoTime() + TOGGLE_NOTICE_NANOS;
+        showingToggleNotice = true;
         return true;
     }
 
@@ -226,20 +248,23 @@ public final class FcitxIntegration {
         if (keyval == 0) {
             return false;
         }
-        FcitxIntegration.activate(target);
+        if (!activate(target)) return false;
         int keycode = e.scancode();
         int state = Keysyms.xState(e.modifiers());
         swallowChar = handled = FCITX.processKeyEvent(keyval, keycode, state, false, FcitxIntegration.now());
-        if (handled) {
-            ImeLog.info("key " + e.key() + " consumed by IME");
+        if (logNextKey) {
+            ImeLog.info("fcitx first ProcessKeyEvent handled=" + handled);
+            logNextKey = false;
         }
         return handled;
     }
 
-    public static boolean onGlobalKeyPressed(KeyEvent e) {
+    public static boolean onGlobalKeyPressed(KeyEvent e, boolean repeat) {
         if (!ready || !enabled) {
             return false;
         }
+        // Normal widgets already receive repeats in their keyPressed mixins.
+        if (repeat && !(getScreen(Minecraft.getInstance()) instanceof TextTargetProvider)) return false;
         TextTarget target = FcitxIntegration.focusedTarget();
         if (target == null) {
             return false;
@@ -252,6 +277,9 @@ public final class FcitxIntegration {
         Screen screen = FcitxIntegration.getScreen(mc);
         if (screen == null) {
             return null;
+        }
+        if (screen instanceof TextTargetProvider provider) {
+            return provider.linuxime$target();
         }
         GuiEventListener focused = FcitxIntegration.findFocusedInput(screen);
         if (focused instanceof EditBox) {
@@ -337,13 +365,16 @@ public final class FcitxIntegration {
         return false;
     }
 
-    private static void activate(TextTarget target) {
-        if (last == null || target.id() != last.id()) {
-            FCITX.focusIn();
+    private static boolean activate(TextTarget target) {
+        if (!contextFocused || active == null || target.id() != active.id()) {
+            contextFocused = FCITX.focusIn();
+            ImeLog.info("fcitx FocusIn target=" + target.id().getClass().getSimpleName() + " ok=" + contextFocused);
+            if (!contextFocused) return false;
             FcitxIntegration.updateCursorRect(target);
-            last = target;
+            logNextKey = true;
         }
         active = target;
+        return true;
     }
 
     public static void onTick() {
@@ -355,7 +386,7 @@ public final class FcitxIntegration {
         boolean committed = false;
         while ((c = COMMITS.poll()) != null) {
             if (active == null) continue;
-            ImeLog.info("commit: \"" + c + "\"");
+            ImeLog.info("fcitx CommitString received");
             active.insert(c);
             changed = true;
             committed = true;
@@ -391,22 +422,46 @@ public final class FcitxIntegration {
         FCITX.setCursorRect(x, y, w, h);
     }
 
+    public static void renderHudNotice(GuiGraphicsExtractor g) {
+        if (showingToggleNotice && getScreen(Minecraft.getInstance()) == null) {
+            renderPanel(g, null, "");
+        }
+    }
+
     public static void renderCandidate(GuiGraphicsExtractor g) {
-        FcitxClient.UiState u = ui;
-        String preview = !clientPreedit.isEmpty() ? clientPreedit : u != null ? u.preedit : "";
+        FcitxClient.UiState u = enabled ? ui : null;
+        String preview = enabled && !clientPreedit.isEmpty() ? clientPreedit : u != null ? u.preedit : "";
+        renderPanel(g, u, preview);
+    }
+
+    private static void renderPanel(GuiGraphicsExtractor g, FcitxClient.UiState u, String preview) {
         List<String> candidates = u != null ? u.candidates : List.of();
         List<String> labels = u != null ? u.labels : List.of();
         int cursor = u != null ? u.cursor : -1;
         String auxUp = u != null ? u.auxUp : "";
         String auxDown = u != null ? u.auxDown : "";
-        if (preview.isEmpty() && candidates.isEmpty() && auxUp.isEmpty() && auxDown.isEmpty()) {
-            return;
+        boolean notice = preview.isEmpty() && candidates.isEmpty() && auxUp.isEmpty() && auxDown.isEmpty();
+        if (notice) {
+            if (!showingToggleNotice || System.nanoTime() - toggleNoticeUntil >= 0) {
+                showingToggleNotice = false;
+                return;
+            }
+            String engine = FCITX.currentIM();
+            if (!enabled) preview = "输入法已关闭";
+            else if (!contextFocused) preview = "输入法已开启 · 等待输入框";
+            else if (engine.startsWith("keyboard-")) preview = "当前为键盘布局 · " + engine;
+            else if (engine.isEmpty()) preview = "输入法已开启";
+            else preview = "输入法已激活 · " + engine;
+        } else {
+            // Composition replaces the notice, even if it finishes before the timeout.
+            showingToggleNotice = false;
         }
         Minecraft mc = Minecraft.getInstance();
         int pad = 3;
         int lineH = 12;
         int auxColor = -5592406;
-        TextTarget target = active;
+        // Deactivation clears active; use the current focus for both transitions.
+        TextTarget target = notice ? focusedTarget() : active;
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
         List<String> texts = new ArrayList<String>();
@@ -419,7 +474,8 @@ public final class FcitxIntegration {
         }
         if (!preview.isEmpty()) {
             texts.add(preview);
-            colors.add(-1);
+            boolean keyboard = FCITX.currentIM().startsWith("keyboard-");
+            colors.add(notice ? (enabled && !keyboard ? 0xFF80FF9E : 0xFFFFBC80) : -1);
             candIdx.add(-1);
         }
         for (int i = 0; i < candidates.size(); ++i) {

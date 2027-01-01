@@ -20,6 +20,7 @@ public final class FcitxClient {
     public static final long CAPABILITY = 549772591154L;
     private DBusConnection conn;
     private String icPath;
+    private volatile String currentIM = "";
     private Consumer<String> onCommit = s -> {};
     private BiConsumer<String, Integer> onPreedit = (s, c) -> {};
     private Runnable onFocusOut = () -> {};
@@ -73,6 +74,13 @@ public final class FcitxClient {
             return;
         }
         switch (msg.member) {
+            case "CurrentIM": {
+                if (msg.args.size() > 1 && msg.args.get(1) instanceof String name) {
+                    currentIM = name;
+                    ImeLog.info("fcitx CurrentIM=" + name);
+                }
+                break;
+            }
             case "CommitString": {
                 if (msg.args.isEmpty()) break;
                 this.onCommit.accept((String)msg.args.get(0));
@@ -97,6 +105,7 @@ public final class FcitxClient {
                 break;
             }
             case "NotifyFocusOut": {
+                currentIM = "";
                 this.onFocusOut.run();
                 break;
             }
@@ -131,9 +140,13 @@ public final class FcitxClient {
         return this.conn != null && this.icPath != null;
     }
 
-    public void focusIn() {
-        this.setCapability(549772591154L);
-        this.call("FocusIn", "");
+    public String currentIM() {
+        return currentIM;
+    }
+
+    public boolean focusIn() {
+        this.setCapability(CAPABILITY);
+        return this.call("FocusIn", "");
     }
 
     public void focusOut() {
@@ -185,6 +198,7 @@ public final class FcitxClient {
             if (ret != null && ret.type != 3 && !ret.args.isEmpty() && ret.args.get(0) instanceof Boolean) {
                 return (Boolean)ret.args.get(0);
             }
+            ImeLog.warn("ProcessKeyEvent failed: " + (ret == null ? "timeout" : ret.errorName));
         }
         catch (Exception e) {
             ImeLog.warn("ProcessKeyEvent error: " + String.valueOf(e));
@@ -192,17 +206,20 @@ public final class FcitxClient {
         return false;
     }
 
-    private void call(String member, String sig) {
-        this.call(member, sig, null);
+    private boolean call(String member, String sig) {
+        return this.call(member, sig, null);
     }
 
-    private void call(String member, String sig, Consumer<Out> args) {
+    private boolean call(String member, String sig, Consumer<Out> args) {
         try {
-            this.conn.call(DEST, this.icPath, IC_IFACE, member, sig, args);
+            Message reply = this.conn.call(DEST, this.icPath, IC_IFACE, member, sig, args);
+            if (reply != null && reply.type == 2) return true;
+            ImeLog.warn(member + " failed: " + (reply == null ? "timeout" : reply.errorName));
         }
         catch (Exception e) {
             ImeLog.warn(member + " error: " + String.valueOf(e));
         }
+        return false;
     }
 
     public static final class UiState {
@@ -225,4 +242,3 @@ public final class FcitxClient {
         }
     }
 }
-

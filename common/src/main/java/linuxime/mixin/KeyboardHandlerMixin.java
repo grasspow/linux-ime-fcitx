@@ -12,7 +12,6 @@
 package linuxime.mixin;
 
 import linuxime.FcitxIntegration;
-import linuxime.ImeKeyBinding;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -25,19 +24,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class KeyboardHandlerMixin {
     @Inject(method={"keyPress"}, at={@At(value="HEAD")}, cancellable=true)
     private void linuxime$escClosesImeFirst(long window, int action, KeyEvent event, CallbackInfo ci) {
-        if (action != 1) {
+        if (action != 1 && action != 2) {
             return;
         }
         // Toggle key: activate/deactivate IME, consume the keystroke
-        if (FcitxIntegration.onToggleKeyPressed(event)) {
+        if (action == 1 && FcitxIntegration.onToggleKeyPressed(event)) {
             ci.cancel();
             return;
         }
-        if (FcitxIntegration.onScreenEsc(event)) {
+        if (action == 1 && FcitxIntegration.onScreenEsc(event)) {
             ci.cancel();
             return;
         }
-        if (FcitxIntegration.onGlobalKeyPressed(event)) {
+        if (FcitxIntegration.onGlobalKeyPressed(event, action == 2)) {
             ci.cancel();
         }
     }
