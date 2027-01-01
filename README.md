@@ -8,24 +8,24 @@
 
 ## 环境要求
 
-| 项目 | 版本 |
-| --- | --- |
-| Minecraft | 26.1.2 – 26.2（26.3+ 因 SDL3 原生 IME 不适配） |
-| Fabric Loader | >= 0.15.0 |
-| NeoForge | >= 26.1.2.76 |
-| Java | >= 25 |
-| fcitx5 | 已运行，并启用 D-Bus portal |
+| 项目          | 版本                                           |
+| ------------- | ---------------------------------------------- |
+| Minecraft     | 26.1.2 – 26.2（26.3+ 因 SDL3 原生 IME 不适配） |
+| Fabric Loader | >= 0.15.0                                      |
+| NeoForge      | >= 26.1.2.76                                   |
+| Java          | >= 25                                          |
+| fcitx5        | 已运行，并启用 D-Bus portal                    |
 
 > 该 Minecraft/Fabric 组合使用 **official（Mojang 官方）命名空间**运行，
 > 因此本模组无需 intermediary 重映射，单个 jar 同时适配 Fabric 与 NeoForge。
 
-## 安装
+## 安装与使用
 
-1. 安装 Fabric Loader（>= 0.19.3）或 NeoForge（>= 26.2.0.88）。
-2. 把 `linux-ime-fcitx-mc26.x-<version>.jar` 放进 `.minecraft/mods`。
-3. 启动游戏，在任意文本框（聊天、命令、告示牌等）中即可用输入法输入。
+1. 安装与 Minecraft 版本匹配的 Fabric Loader 或 NeoForge。使用 Fabric 时还需安装 Fabric API。
+2. 把 `linux-ime-fcitx-mc26.x-<version>.jar` 放进游戏实例的 `mods` 目录。
+3. 启动游戏，打开聊天框或告示牌编辑界面，按 **右 Shift** 开启输入法，再按一次关闭。可在游戏的按键设置中更改快捷键。
 
-无需额外配置。
+切换时，游戏会短暂显示输入法状态。若提示 `keyboard-us`，说明 Fcitx 当前使用美式键盘布局。请在 Fcitx 中切换到包含目标输入法的分组，并选中对应的输入法（如 Rime）。
 
 ## 功能
 
@@ -75,6 +75,11 @@ neoforge/src/main/resources/
   META-INF/neoforge.mods.toml
 universal/build.gradle        合并 jar + verifyUniversalJar
 ```
+
+## 致谢
+
+本分支基于 [aningQwQ/linux-ime-fcitx](https://github.com/aningQwQ/linux-ime-fcitx) 开发。
+在此基础上，`26.x` 分支扩展了 NeoForge 支持，新增了可自定义的输入法切换键和状态提示。
 
 ## 许可证
 
