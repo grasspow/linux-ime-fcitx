@@ -64,6 +64,34 @@ public final class FcitxIntegration {
         }
     }
 
+    /**
+     * Some screens refresh their result list from their own charTyped/keyPressed overrides
+     * (e.g. CreativeModeInventoryScreen.refreshSearchResults) instead of an EditBox responder.
+     * Our commit path inserts text directly, so those overrides never run. Call the screen's
+     * no-arg refreshSearchResults() reflectively after a commit when it exists.
+     */
+    private static void triggerScreenRefreshAfterCommit() {
+        Minecraft mc = Minecraft.getInstance();
+        Screen screen = FcitxIntegration.getScreen(mc);
+        if (screen == null) {
+            return;
+        }
+        Class<?> cls = screen.getClass();
+        while (cls != null && cls != Object.class) {
+            try {
+                Method m = cls.getDeclaredMethod("refreshSearchResults");
+                m.setAccessible(true);
+                m.invoke(screen);
+                return;
+            } catch (NoSuchMethodException no) {
+                cls = cls.getSuperclass();
+            } catch (Exception ex) {
+                ImeLog.info("refreshSearchResults invoke failed: " + ex);
+                return;
+            }
+        }
+    }
+
     public interface TextTarget {
         Object id();
 
@@ -297,11 +325,18 @@ public final class FcitxIntegration {
             return;
         }
         boolean changed = false;
+        boolean committed = false;
         while ((c = COMMITS.poll()) != null) {
             if (active == null) continue;
             ImeLog.info("commit: \"" + c + "\"");
             active.insert(c);
             changed = true;
+            committed = true;
+        }
+        // Some screens (e.g. creative inventory) refresh search from their own charTyped override
+        // rather than an EditBox responder. Trigger that refresh here after any commit.
+        if (committed) {
+            FcitxIntegration.triggerScreenRefreshAfterCommit();
         }
         PreeditUpdate p = PENDING_PREEDIT.getAndSet(null);
         if (p != null) {
