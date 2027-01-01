@@ -38,6 +38,8 @@ public final class FcitxIntegration {
     private static boolean ready;
     private static volatile boolean swallowChar;
     private static volatile boolean composing;
+    /** User-controlled master switch: the IME only engages after the toggle key is pressed. */
+    private static volatile boolean enabled;
     private static volatile FcitxClient.UiState ui;
     private static volatile String clientPreedit = "";
     private static volatile String lastFocusedClass = "";
@@ -168,8 +170,33 @@ public final class FcitxIntegration {
         return composing;
     }
 
+    public static boolean isEnabled() {
+        return enabled;
+    }
+
+    /**
+     * Toggle-key gate evaluated on every raw key press before any IME logic.
+     * Returns true when the press was the toggle binding, in which case the caller
+     * must swallow the event: activating consumes the keystroke that triggered it.
+     */
+    public static boolean onToggleKeyPressed(KeyEvent event) {
+        if (!ready || !ImeKeyBinding.isToggleKey(event)) {
+            return false;
+        }
+        enabled = !enabled;
+        if (enabled) {
+            ImeLog.info("ime activated (toggle key)");
+        } else {
+            FcitxIntegration.clearUi();
+            FCITX.reset();
+            active = null;
+            ImeLog.info("ime deactivated (toggle key)");
+        }
+        return true;
+    }
+
     public static boolean onScreenEsc(KeyEvent event) {
-        if (!(ready && event.isEscape() && FcitxIntegration.hasUi())) {
+        if (!(ready && enabled && event.isEscape() && FcitxIntegration.hasUi())) {
             return false;
         }
         FCITX.processKeyEvent(Keysyms.keysym(event.key()), event.scancode(), Keysyms.xState(event.modifiers()), false, FcitxIntegration.now());
@@ -192,7 +219,7 @@ public final class FcitxIntegration {
 
     public static boolean onKeyPressed(TextTarget target, KeyEvent e) {
         boolean handled;
-        if (!ready || e.isEscape()) {
+        if (!ready || !enabled || e.isEscape()) {
             return false;
         }
         int keyval = Keysyms.keysym(e.key());
@@ -210,7 +237,7 @@ public final class FcitxIntegration {
     }
 
     public static boolean onGlobalKeyPressed(KeyEvent e) {
-        if (!ready) {
+        if (!ready || !enabled) {
             return false;
         }
         TextTarget target = FcitxIntegration.focusedTarget();

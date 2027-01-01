@@ -1,11 +1,15 @@
 package linuxime.neoforge;
 
 import linuxime.FcitxIntegration;
+import linuxime.ImeKeyBinding;
 import linuxime.ImeLog;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 @Mod(value = LinuxImeNeoForgeClient.MOD_ID, dist = Dist.CLIENT)
@@ -19,6 +23,10 @@ public class LinuxImeNeoForgeClient {
         logEnv("WAYLAND_DISPLAY");
         logEnv("DISPLAY");
         FcitxIntegration.init();
+        // Register key mapping on the mod bus (RegisterKeyMappingsEvent is IModBusEvent)
+        IEventBus modBus = ModLoadingContext.get().getActiveContainer().getEventBus();
+        modBus.register(this);
+        // Game-bus events (tick) on the regular NeoForge event bus
         NeoForge.EVENT_BUS.register(this);
     }
 
@@ -28,7 +36,13 @@ public class LinuxImeNeoForgeClient {
     }
 
     @SubscribeEvent
-    private void onClientTickPost(ClientTickEvent.Post event) {
+    public void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
+        event.registerCategory(ImeKeyBinding.CATEGORY);
+        event.register(ImeKeyBinding.KEY_TOGGLE);
+    }
+
+    @SubscribeEvent
+    public void onClientTickPost(ClientTickEvent.Post event) {
         FcitxIntegration.onTick();
     }
 }
