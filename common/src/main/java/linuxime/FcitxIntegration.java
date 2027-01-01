@@ -198,12 +198,20 @@ public final class FcitxIntegration {
         if (screen == null) {
             return null;
         }
+        // First pass: a properly focused input widget
         GuiEventListener focused = FcitxIntegration.findFocusedInput(screen);
         if (focused instanceof EditBox) {
             return FcitxIntegration.editBox((EditBox)focused);
         }
         if (focused instanceof MultiLineEditBox) {
             return FcitxIntegration.multiLineEditBox((MultiLineEditBox)focused);
+        }
+        // Second pass: screens like CreativeModeInventoryScreen keep a single
+        // search EditBox that is always active but never marks itself focused.
+        // If there is exactly one EditBox in the whole tree, treat it as the target.
+        GuiEventListener sole = FcitxIntegration.findSoleEditBox(screen);
+        if (sole instanceof EditBox) {
+            return FcitxIntegration.editBox((EditBox)sole);
         }
         String screenCls = screen.getClass().getName();
         if (!lastFocusedClass.equals(screenCls)) {
@@ -223,6 +231,30 @@ public final class FcitxIntegration {
             ImeLog.info("ime screen=" + screenCls + " focused=" + (raw == null ? "(null)" : raw.getClass().getName()) + " children=[" + sb + "]");
         }
         return null;
+    }
+
+    /**
+     * Depth-first search: returns the single EditBox in the tree, or null if there are 0 or 2+.
+     * Stops early once a second EditBox is found to avoid traversing large trees.
+     */
+    private static GuiEventListener findSoleEditBox(GuiEventListener root) {
+        List<GuiEventListener> found = new ArrayList<>(2);
+        FcitxIntegration.collectEditBoxes(root, found);
+        return found.size() == 1 ? found.get(0) : null;
+    }
+
+    private static void collectEditBoxes(GuiEventListener node, List<GuiEventListener> out) {
+        if (out.size() > 1) return; // already have more than one, no need to continue
+        if (node instanceof EditBox) {
+            out.add(node);
+            return; // an EditBox has no meaningful children to recurse into
+        }
+        if (node instanceof ContainerEventHandler ceh) {
+            for (GuiEventListener child : ceh.children()) {
+                FcitxIntegration.collectEditBoxes(child, out);
+                if (out.size() > 1) return;
+            }
+        }
     }
 
     private static GuiEventListener findFocusedInput(GuiEventListener node) {
