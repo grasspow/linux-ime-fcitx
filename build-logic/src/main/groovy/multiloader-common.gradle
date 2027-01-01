@@ -32,6 +32,7 @@ processResources {
             'fabric_loader_version'        : fabric_loader_version,
             'fabric_version'               : fabric_version,
             'neoforge_version'             : neoforge_version,
+            'min_neoforge_version'         : min_neoforge_version,
             'neoforge_loader_version_range': neoforge_loader_version_range,
             'java_version'                 : java_version,
     ]

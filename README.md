@@ -11,8 +11,8 @@
 | 项目 | 版本 |
 | --- | --- |
 | Minecraft | 26.1.2 – 26.2（26.3+ 因 SDL3 原生 IME 不适配） |
-| Fabric Loader | >= 0.19.3 |
-| NeoForge | >= 26.2.0.88 |
+| Fabric Loader | >= 0.15.0 |
+| NeoForge | >= 26.1.2.76 |
 | Java | >= 25 |
 | fcitx5 | 已运行，并启用 D-Bus portal |
 
