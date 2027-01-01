@@ -10,7 +10,7 @@ import net.neoforged.neoforge.common.NeoForge;
 
 @Mod(value = LinuxImeNeoForgeClient.MOD_ID, dist = Dist.CLIENT)
 public class LinuxImeNeoForgeClient {
-    public static final String MOD_ID = "linux-ime-fcitx";
+    public static final String MOD_ID = "linux_ime_fcitx";
 
     public LinuxImeNeoForgeClient() {
         ImeLog.info("Linux IME (fcitx5 D-Bus) loading [neoforge]");

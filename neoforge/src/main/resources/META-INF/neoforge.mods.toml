@@ -2,20 +2,20 @@ modLoader = "javafml"
 loaderVersion = "${neoforge_loader_version_range}"
 license = "${license}"
 [[mods]]
-modId = "${mod_id}"
+modId = "${neoforge_mod_id}"
 version = "${version}"
 displayName = "${mod_name}"
 authors = "${mod_author}"
 description = '''${description}'''
 [[mixins]]
-config = "${mod_id}.mixins.json"
-[[dependencies.${mod_id}]]
+config = "linux-ime-fcitx.mixins.json"
+[[dependencies.${neoforge_mod_id}]]
 modId = "neoforge"
 type = "required"
-versionRange = "[${min_minecraft_version},${max_minecraft_version})"
+versionRange = "[${neoforge_version},)"
 ordering = "NONE"
 side = "CLIENT"
-[[dependencies.${mod_id}]]
+[[dependencies.${neoforge_mod_id}]]
 modId = "minecraft"
 type = "required"
 versionRange = "[${min_minecraft_version},${max_minecraft_version})"
