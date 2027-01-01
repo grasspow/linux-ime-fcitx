@@ -17,6 +17,8 @@ import linuxime.ImeLog;
 import linuxime.Keysyms;
 import linuxime.fcitx.FcitxClient;
 import linuxime.mixin.MultiLineEditBoxAccessor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -41,6 +43,25 @@ public final class FcitxIntegration {
     private static volatile String lastFocusedClass = "";
 
     private FcitxIntegration() {
+    }
+
+    /**
+     * Compat shim: in 26.2+ the active Screen was moved to Gui.screen(); in 26.1.x it is still a
+     * public field on Minecraft. Try the new accessor first, fall back to the old field.
+     */
+    private static Screen getScreen(Minecraft mc) {
+        try {
+            return mc.gui.screen();
+        } catch (NoSuchMethodError e) {
+            // 26.1.x: Screen is still Minecraft.screen (public field)
+            try {
+                Field f = mc.getClass().getField("screen");
+                return (Screen) f.get(mc);
+            } catch (Exception ex) {
+                ImeLog.info("getScreen fallback failed: " + ex);
+                return null;
+            }
+        }
     }
 
     public interface TextTarget {
@@ -173,7 +194,7 @@ public final class FcitxIntegration {
 
     private static TextTarget focusedTarget() {
         Minecraft mc = Minecraft.getInstance();
-        Screen screen = mc.gui.screen();
+        Screen screen = FcitxIntegration.getScreen(mc);
         if (screen == null) {
             return null;
         }
