@@ -1,0 +1,50 @@
+plugins {
+    id 'java-library'
+}
+
+base {
+    archivesName = "${mod_id}-${project.name}-mc${minecraft_version}"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
+    withSourcesJar()
+}
+
+tasks.withType(Jar).configureEach {
+    from(rootProject.file('LICENSE')) {
+        rename { "${it}_${mod_name}" }
+    }
+}
+
+processResources {
+    var expandProps = [
+            'version'                      : version,
+            'mod_name'                     : mod_name,
+            'mod_author'                   : mod_author,
+            'mod_id'                       : mod_id,
+            'license'                      : license,
+            'description'                  : description,
+            'minecraft_version'            : minecraft_version,
+            'min_minecraft_version'        : min_minecraft_version,
+            'max_minecraft_version'        : max_minecraft_version,
+            'fabric_loader_version'        : fabric_loader_version,
+            'fabric_version'               : fabric_version,
+            'neoforge_version'             : neoforge_version,
+            'neoforge_loader_version_range': neoforge_loader_version_range,
+            'java_version'                 : java_version,
+    ]
+
+    def jsonExpandProps = expandProps.collectEntries {
+        k, v -> [(k): v instanceof String ? v.replace('\n', '\\\\n') : v]
+    }
+
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand expandProps
+    }
+    filesMatching(['fabric.mod.json', '*.mixins.json']) {
+        expand jsonExpandProps
+    }
+
+    inputs.properties(expandProps)
+}

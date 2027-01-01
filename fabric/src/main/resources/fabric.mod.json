@@ -1,0 +1,28 @@
+{
+    "schemaVersion": 1,
+    "id": "${mod_id}",
+    "version": "${version}",
+    "name": "${mod_name}",
+    "description": "${description}",
+    "authors": [],
+    "contact": {},
+    "license": "${license}",
+    "environment": "client",
+    "entrypoints": {
+        "client": [
+            "linuxime.fabric.LinuxImeFabricClient"
+        ]
+    },
+    "mixins": [
+        {
+            "config": "${mod_id}.mixins.json",
+            "environment": "client"
+        }
+    ],
+    "depends": {
+        "fabricloader": ">=${fabric_loader_version}",
+        "fabric-api": "*",
+        "minecraft": ">=${min_minecraft_version} <${max_minecraft_version}",
+        "java": ">=${java_version}"
+    }
+}

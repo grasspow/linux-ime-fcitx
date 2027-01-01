@@ -1,36 +1,38 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    // see https://fabricmc.net/develop/ for new versions
+    id 'net.fabricmc.fabric-loom' version '1.17-SNAPSHOT' apply false
+    // see https://projects.neoforged.net/neoforged/moddevgradle for new versions
+    id 'net.neoforged.moddev' version '2.0.152' apply false
 }
 
-version = project.mod_version
-group = project.maven_group
+// Deploy the universal jar into the local dev clients' mods directories.
+tasks.register('deploy') {
+    group = 'mod'
+    description = 'Copy the universal jar into 26.2-Fabric and 26.2-NeoForge dev clients.'
 
-repositories {
-    mavenCentral()
-}
+    dependsOn project('universal').tasks.named('universalJar')
 
-dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    doLast {
+        def versionsDir = providers.gradleProperty('versionsDir')
+                .getOrElse('/mnt/media/game/mc/main/.minecraft_dev/versions')
 
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+        def jarFile = project('universal').tasks.named('universalJar').get()
+                .archiveFile.get().asFile
 
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-}
+        def targets = [
+                '26.2-Fabric'  : new File(versionsDir, '26.2-Fabric/mods'),
+                '26.2-NeoForge': new File(versionsDir, '26.2-NeoForge/mods'),
+        ]
 
-tasks.withType(JavaCompile).configureEach {
-    it.options.release = 25
-}
-
-java {
-    withSourcesJar()
-
-    sourceCompatibility = JavaVersion.VERSION_25
-    targetCompatibility = JavaVersion.VERSION_25
-}
-
-tasks.register('deploy', Copy) {
-    dependsOn 'build'
-    from(layout.buildDirectory.file("libs/${project.name}-${project.version}.jar"))
-    into(providers.gradleProperty('modsDir')
-            .getOrElse('/mnt/ssd/MC/.minecraft/versions/26.2-Fabric/mods'))
+        targets.each { name, modsDir ->
+            if (!modsDir.exists()) {
+                throw new GradleException("mods dir not found for ${name}: ${modsDir}")
+            }
+            project.copy {
+                from jarFile
+                into modsDir
+            }
+            println("deploy ${jarFile.name} -> ${modsDir}")
+        }
+    }
 }
