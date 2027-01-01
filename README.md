@@ -10,7 +10,7 @@
 
 | 项目 | 版本 |
 | --- | --- |
-| Minecraft | 26.2 |
+| Minecraft | 26.1.2 – 26.2（26.3+ 因 SDL3 原生 IME 不适配） |
 | Fabric Loader | >= 0.19.3 |
 | NeoForge | >= 26.2.0.88 |
 | Java | >= 25 |
@@ -51,7 +51,7 @@
 ./gradlew deploy -PversionsDir=/path/to/.minecraft/versions
 ```
 
-`deploy` 默认复制到 `/mnt/media/game/mc/main/.minecraft_dev/versions/26.2-{Fabric,NeoForge}/mods`，
+`deploy` 默认复制到 `/mnt/media/game/mc/main/.minecraft_dev/versions/{26.1.2,26.2}-{Fabric,NeoForge}/mods`，
 可用 `-PversionsDir=` 覆盖版本根目录。
 
 ## 项目结构

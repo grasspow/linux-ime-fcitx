@@ -8,7 +8,7 @@ plugins {
 // Deploy the universal jar into the local dev clients' mods directories.
 tasks.register('deploy') {
     group = 'mod'
-    description = 'Copy the universal jar into 26.2-Fabric and 26.2-NeoForge dev clients.'
+    description = 'Copy the universal jar into 26.1.2 and 26.2 dev clients (Fabric + NeoForge).'
 
     dependsOn project('universal').tasks.named('universalJar')
 
@@ -20,8 +20,10 @@ tasks.register('deploy') {
                 .archiveFile.get().asFile
 
         def targets = [
-                '26.2-Fabric'  : new File(versionsDir, '26.2-Fabric/mods'),
-                '26.2-NeoForge': new File(versionsDir, '26.2-NeoForge/mods'),
+                '26.1.2-Fabric'  : new File(versionsDir, '26.1.2-Fabric/mods'),
+                '26.1.2-NeoForge': new File(versionsDir, '26.1.2-NeoForge/mods'),
+                '26.2-Fabric'    : new File(versionsDir, '26.2-Fabric/mods'),
+                '26.2-NeoForge'  : new File(versionsDir, '26.2-NeoForge/mods'),
         ]
 
         targets.each { name, modsDir ->
