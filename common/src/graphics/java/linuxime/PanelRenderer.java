@@ -13,10 +13,8 @@ public record PanelRenderer(GuiGraphics graphics) implements GamePanel {
     }
 
     public void text(String text, int x, int y, int color) {
-        // Use SEE_THROUGH so text is not depth-tested against sign/item 3D geometry.
-        Font font = Minecraft.getInstance().font;
-        font.drawInBatch(text, (float) x, (float) y, color, false,
-            graphics.pose().last().pose(), graphics.bufferSource(),
-            Font.DisplayMode.SEE_THROUGH, 0, 15728880);
+        // drawString with shadow=false; no depth test needed since we inject before
+        // GuiGraphics.flush() — all prior Screen/scissor content has already been drawn.
+        graphics.drawString(Minecraft.getInstance().font, text, x, y, color, false);
     }
 }

@@ -25,6 +25,7 @@ def since = { String v -> versions.keySet().toList().indexOf(mc) >= versions.key
 ext.minecraft = mc
 ext.javaLevel = since('1.20.5') ? 21 : 17
 ext.events = since('1.21.9')
+ext.stratum = since('1.21.6')
 ext.deltaTracker = since('1.21')
 ext.forgeFamily = since('1.20.1') ? 'neoforge' : 'forge'
 ext.srgRuntime = !since('1.20.2')
