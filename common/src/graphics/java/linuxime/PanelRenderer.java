@@ -14,7 +14,7 @@ public record PanelRenderer(GuiGraphics graphics) implements GamePanel {
         // Translate z to 400 so that text sits at the same depth as the fill()
         // background (z=400), passing the LEQUAL depth test.
         graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 400);
+        graphics.pose().translate(0, 0, 450);
         graphics.drawString(Minecraft.getInstance().font, text, x, y, color, false);
         graphics.pose().popPose();
     }

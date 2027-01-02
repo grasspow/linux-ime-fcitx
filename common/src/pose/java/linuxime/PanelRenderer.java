@@ -13,7 +13,7 @@ public record PanelRenderer(PoseStack pose) implements GamePanel {
         // Translate z to 400 so that text sits at the same depth as fill() (z=400),
         // passing the depth test (LEQUAL: 400 <= 400).
         pose.pushPose();
-        pose.translate(0, 0, 400);
+        pose.translate(0, 0, 450);
         Minecraft.getInstance().font.drawShadow(pose, text, x, y, color);
         pose.popPose();
     }
