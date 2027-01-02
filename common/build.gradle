@@ -10,8 +10,8 @@ def templates = tasks.register('generateRenderHooks', Sync) {
         // All versions: inject at GameRenderer.render TAIL; each PanelRenderer.create()
         // allocates a new GuiGraphics and flush() submits it as a top-layer batch.
         hudBody:    'linuxime.FcitxIntegration.render(linuxime.PanelRenderer.create())',
-        // 1.19.4 render(float, long, boolean) needs the extra long param; others have (T, boolean)
-        renderExtraParams: pose ? 'long time, ' : '',
+        // 1.19.4–1.20.x: GameRenderer.render(float, long, boolean); 1.21+: render(DeltaTracker, boolean)
+        renderExtraParams: deltaTracker ? '' : 'long time, ',
         // 1.19.4 uses PoseStack which has no disableScissor(); 1.20+ GuiGraphics does
         disableScissor: pose ? '' : 'graphics.disableScissor(); ',
     ]

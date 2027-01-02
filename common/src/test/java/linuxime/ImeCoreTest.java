@@ -49,7 +49,7 @@ public final class ImeCoreTest {
         public int width() { return 320; }
         public int height() { return 200; }
         public int textWidth(String s) { return s.length() * 8; }
-        public void fill(int x, int y, int right, int bottom, int color) {
+        public void fill(int x, int y, int right, int bottom, int z, int color) {
             check(x >= 0 && y >= 0 && right <= width() && bottom <= height(), "panel bounds");
         }
         public void text(String s, int x, int y, int color) { text += s; }

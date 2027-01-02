@@ -17,19 +17,13 @@ import java.lang.reflect.Field;
  */
 public record PanelRenderer(GuiGraphics graphics) implements GamePanel {
 
-    public void fill(int x1, int y1, int x2, int y2, int color) {
+    public void fill(int x1, int y1, int x2, int y2, int z, int color) {
+        // In the stratum era z-layering is handled by nextStratum(); z param ignored.
         graphics.fill(x1, y1, x2, y2, color);
     }
 
     public void text(String text, int x, int y, int color) {
-        // SEE_THROUGH disables the depth test so the panel text always renders
-        // above items and any other geometry in the depth buffer.
-        Minecraft.getInstance().font.drawInBatch(
-            text, x, y, color, false,
-            graphics.pose().last().pose(),
-            graphics.bufferSource(),
-            net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH,
-            0, 0xF000F0);
+        graphics.drawString(Minecraft.getInstance().font, text, x, y, color, false);
     }
 
     public static PanelRenderer create() {

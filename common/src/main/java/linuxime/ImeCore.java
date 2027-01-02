@@ -47,7 +47,7 @@ public final class ImeCore {
 
         int textWidth(String text);
 
-        void fill(int x1, int y1, int x2, int y2, int color);
+        void fill(int x1, int y1, int x2, int y2, int z, int color);
 
         void text(String text, int x, int y, int color);
     }
@@ -240,13 +240,13 @@ public final class ImeCore {
         if (cx < 2) cx = 2;
         if (cy + h + 2 > screenH) cy = screenH - h - 2;
         if (cy < 2) cy = 2;
-        panel.fill(cx - 1, cy - 1, cx + w + 1, cy + h + 1, -16777216);
-        panel.fill(cx, cy, cx + w, cy + h, -266330072);
+        panel.fill(cx - 1, cy - 1, cx + w + 1, cy + h + 1, 400, -16777216);
+        panel.fill(cx, cy, cx + w, cy + h, 400, -266330072);
         for (int row = 0; row < texts.size(); ++row) {
             int iy = cy + PAD + row * LINE_HEIGHT;
             int ci = candIdx.get(row);
             if (ci >= 0 && ci == cursor) {
-                panel.fill(cx + 1, iy - 2, cx + w - 1, iy + LINE_HEIGHT - 2, -2142992129);
+                panel.fill(cx + 1, iy - 2, cx + w - 1, iy + LINE_HEIGHT - 2, 400, -2142992129);
             }
             panel.text(texts.get(row), cx + PAD, iy - 1, colors.get(row));
         }
