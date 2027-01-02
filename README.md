@@ -1,85 +1,93 @@
 # linux-ime-fcitx
 
-让 Linux 上的 Minecraft（Fabric **或** NeoForge）文本框支持 **fcitx5** 输入法（中文 / 日文 / 韩文）。
+让 Linux 上的 Minecraft 文本框支持 **fcitx5** 输入法（中文 / 日文 / 韩文）。
 
 本模组通过 fcitx5 的 D-Bus portal（`org.freedesktop.portal.Fcitx`）连接输入法，
 并把预编辑与候选词**全部交给客户端自绘**——fcitx5 自身不再弹出候选窗，
 从根本上避免了 Wayland 下 fcitx 窗口位置错乱、以及它遮挡游戏内 UI 的问题。
 
+## 支持版本
+
+| Minecraft     | 加载器                          |
+| ------------- | ------------------------------- |
+| 1.19.4        | Fabric · Forge                  |
+| 1.20 – 1.20.1 | Fabric · NeoForge               |
+| 1.20.2 – 1.21.11 | Fabric · NeoForge            |
+
+> **Forge 仅支持 1.19.4 及以下**；1.20.1 起改用 NeoForge。
+
 ## 环境要求
 
-| 项目          | 版本                                           |
-| ------------- | ---------------------------------------------- |
-| Minecraft     | 26.1.2 – 26.2（26.3+ 因 SDL3 原生 IME 不适配） |
-| Fabric Loader | >= 0.15.0                                      |
-| NeoForge      | >= 26.1.2.76                                   |
-| Java          | >= 25                                          |
-| fcitx5        | 已运行，并启用 D-Bus portal                    |
+- **fcitx5** 已运行，并启用 D-Bus portal（`org.freedesktop.portal.Fcitx`）
+- **Java 17**（1.19.4 – 1.20.4）或 **Java 21**（1.20.5 及以上）
+- Fabric 用户还需安装对应版本的 **Fabric API**
 
-> 该 Minecraft/Fabric 组合使用 **official（Mojang 官方）命名空间**运行，
-> 因此本模组无需 intermediary 重映射，单个 jar 同时适配 Fabric 与 NeoForge。
+## 安装
 
-## 安装与使用
+1. 安装与 Minecraft 版本匹配的 Fabric Loader 或 NeoForge（或 Forge，仅 1.19.4）。
+2. 从 [Releases](../../releases) 下载对应版本的 jar，放进游戏实例的 `mods/` 目录。
+   - 文件命名格式：`linux-ime-fcitx-mc<版本>-<加载器>-<模组版本>.jar`
+3. 启动游戏。
 
-1. 安装与 Minecraft 版本匹配的 Fabric Loader 或 NeoForge。使用 Fabric 时还需安装 Fabric API。
-2. 把 `linux-ime-fcitx-mc26.1.2-26.2-<version>.jar` 放进游戏实例的 `mods` 目录。
-3. 启动游戏，打开聊天框或告示牌编辑界面，按 **右 Shift** 开启输入法，再按一次关闭。可在游戏的按键设置中更改快捷键。
+## 使用
 
-切换时，游戏会短暂显示输入法状态。若提示 `keyboard-us`，说明 Fcitx 当前使用美式键盘布局。请在 Fcitx 中切换到包含目标输入法的分组，并选中对应的输入法（如 Rime）。
+打开聊天框、命令框、书本或告示牌编辑界面，按 **右 Shift** 开启输入法，再按一次关闭。
+快捷键可在游戏的「按键设置」中更改。
+
+切换时屏幕中央会短暂显示状态提示。若提示 `keyboard-us`，说明 fcitx 当前使用美式键盘布局，
+请在 fcitx 设置中切换到含有目标输入法的分组。
 
 ## 功能
 
-- **客户端自绘候选框**：候选词与预编辑完全由模组绘制，fcitx5 不画窗。
-- **动态定位**：候选框跟随光标；靠近屏幕底部时自动翻到输入框上方，并做屏幕内约束，
-  命令输入框等底部场景不会再看不到。
-- **输入法提示**：显示 fcitx 的 aux 文本（如切换输入法时的「拼音 / en」）。
-- **Esc 行为**：输入未完成时按一次 Esc 清空组词与自绘 UI，再按一次才关闭界面。
-- **多输入控件支持**：单行文本框、多行文本框（服务端对话框）、告示牌均已适配。
+- **客户端自绘候选框**：候选词与预编辑由模组绘制，fcitx5 不弹出原生窗口。
+- **动态定位**：候选框跟随光标，靠近屏幕边缘时自动翻转并做屏幕内约束。
+- **多输入控件支持**：单行文本框、多行文本框、告示牌均已适配。
+- **Esc 行为**：有未完成组词时按 Esc 先清空预编辑，再按一次才关闭界面。
+- **输入法提示**：按右 Shift 切换时显示当前输入法状态（引擎名称或「等待输入框」）。
 
 ## 从源码构建
 
-工程为多加载器 Gradle 工程（common / fabric / neoforge / universal 四子项目）：
+工程为多加载器 Gradle 工程，每个 Minecraft 版本单独出 jar：
 
 ```bash
-# 构建，产物在 build/libs/
-./gradlew build
+# 构建当前默认版本（默认 1.21.1）并校验
+./gradlew verifyJars
 
-# 构建并复制到两个测试客户端的 mods 目录
-./gradlew deploy
+# 构建指定 MC 版本
+./gradlew verifyJars -Pmc=1.20.1
 
-# 只复制到指定目录（单加载器 / 自定义路径）
-./gradlew deploy -PversionsDir=/path/to/.minecraft/versions
+# 构建并复制到测试客户端 mods 目录
+./gradlew deploy -Pmc=1.21.1
+
+# 自定义部署目录
+./gradlew deploy -Pmc=1.21.1 -PversionsDir=/path/to/.minecraft/versions
 ```
 
-`deploy` 默认复制到 `/mnt/media/game/mc/main/.minecraft_dev/versions/{26.1.2,26.2}-{Fabric,NeoForge}/mods`，
-可用 `-PversionsDir=` 覆盖版本根目录。
+产物位于各子项目的 `build/libs/` 目录。
 
 ## 项目结构
 
 ```
-build-logic/                  Gradle 约定插件（multiloader-common / multiloader-loader）
 common/src/main/java/linuxime/
-  FcitxIntegration.java       输入法集成与候选框渲染
-  fcitx/FcitxClient.java      fcitx5 D-Bus 客户端
-  dbus/                       自实现的 D-Bus 协议栈
-  mixin/                      EditBox / Screen / Sign 注入
-common/src/main/resources/
-  linux-ime-fcitx.mixins.json Mixin 配置（common，两个加载器共用）
-fabric/src/main/java/linuxime/fabric/
-  LinuxImeFabricClient.java   Fabric 客户端入口
-fabric/src/main/resources/
-  fabric.mod.json
-neoforge/src/main/java/linuxime/neoforge/
-  LinuxImeNeoForgeClient.java NeoForge 客户端入口
-neoforge/src/main/resources/
-  META-INF/neoforge.mods.toml
-universal/build.gradle        合并 jar + verifyUniversalJar
+  FcitxIntegration.java   Minecraft 侧集成（Mixin 注入点、target 解析）
+  ImeCore.java            输入法状态机与候选框渲染逻辑
+  GamePanel.java          渲染抽象接口（版本无关）
+  fcitx/                  fcitx5 D-Bus 客户端
+  dbus/                   自实现的 D-Bus 协议栈
+  mixin/                  EditBox / Screen / Sign / HUD 注入
+common/src/graphics/java/ PanelRenderer（1.20–1.21.5，GuiGraphics）
+common/src/pose/java/     PanelRenderer（1.19.4，PoseStack）
+common/src/stratum/java/  PanelRenderer（1.21.6+，GuiRenderState stratum）
+common/src/templates/     HudMixin / ScreenRenderMixin 模板（版本变量展开）
+fabric/                   Fabric 加载器入口
+forge/                    Forge 加载器入口（1.19.4 及以下）
+neoforge/                 NeoForge 加载器入口
 ```
 
 ## 致谢
 
-本分支基于 [aningQwQ/linux-ime-fcitx](https://github.com/aningQwQ/linux-ime-fcitx) 开发。
-在此基础上，`26.1.2-26.2` 分支扩展了 NeoForge 支持，新增了可自定义的输入法切换键和状态提示。
+本项目基于 [aningQwQ/linux-ime-fcitx](https://github.com/aningQwQ/linux-ime-fcitx) 开发，
+在原项目基础上增加了 NeoForge 支持、多版本兼容、客户端自绘候选框等功能。
 
 ## 许可证
 
