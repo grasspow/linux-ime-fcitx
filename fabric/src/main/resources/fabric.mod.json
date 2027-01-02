@@ -1,28 +1,15 @@
 {
-    "schemaVersion": 1,
-    "id": "${mod_id}",
-    "version": "${version}",
-    "name": "${mod_name}",
-    "description": "${description}",
-    "authors": [],
-    "contact": {},
-    "license": "${license}",
-    "environment": "client",
-    "entrypoints": {
-        "client": [
-            "linuxime.fabric.LinuxImeFabricClient"
-        ]
-    },
-    "mixins": [
-        {
-            "config": "${mod_id}.mixins.json",
-            "environment": "client"
-        }
-    ],
-    "depends": {
-        "fabricloader": ">=${fabric_loader_version}",
-        "fabric-api": "*",
-        "minecraft": ">=${min_minecraft_version} <${max_minecraft_version}",
-        "java": ">=${java_version}"
-    }
+  "schemaVersion": 1,
+  "id": "linux-ime-fcitx",
+  "version": "${modVersion}",
+  "name": "Linux IME Fcitx",
+  "description": "Client-side Fcitx 5 input for Minecraft on Linux.",
+  "license": "GPL-3.0-only",
+  "environment": "client",
+  "mixins": ["linux-ime-fcitx.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "=${mc}",
+    "java": ">=${javaVersion}"
+  }
 }

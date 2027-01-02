@@ -17,7 +17,7 @@ public abstract class OptionsMixin {
     @Shadow @Final @Mutable public KeyMapping[] keyMappings;
 
     // Inject before options.txt is parsed. Some loaders invoke load more than once.
-    @Inject(method = "load", at = @At("HEAD"))
+    @Inject(method = "load()V", at = @At("HEAD"))
     private void linuxime$register(CallbackInfo ci) {
         for (KeyMapping mapping : keyMappings) if (mapping == ImeKeyBinding.TOGGLE) return;
         keyMappings = Arrays.copyOf(keyMappings, keyMappings.length + 1);

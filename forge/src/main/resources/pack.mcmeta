@@ -1,0 +1,6 @@
+{
+  "pack": {
+    "description": "Linux IME Fcitx translations",
+    "pack_format": ${packFormat}
+  }
+}

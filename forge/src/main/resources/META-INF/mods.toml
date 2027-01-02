@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[${fml},)"
+license="GPL-3.0-only"
+
+[[mods]]
+modId="linux_ime_fcitx"
+version="${modVersion}"
+displayName="Linux IME Fcitx"
+displayTest="IGNORE_ALL_VERSION"
+description='''Client-side Fcitx 5 input for Minecraft on Linux.'''
+
+${mixins}
+[[dependencies.linux_ime_fcitx]]
+modId="minecraft"
+mandatory=true
+type="required"
+versionRange="[${mc}]"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.linux_ime_fcitx]]
+modId="${platform}"
+mandatory=true
+type="required"
+versionRange="[0,)"
+ordering="NONE"
+side="CLIENT"

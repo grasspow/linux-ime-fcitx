@@ -1,0 +1,94 @@
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
+
+def fabric = project.name == 'fabric'
+if (!fabric && project.name != forgeFamily) {
+    // Keep the module in the IDE, but never emit a jar across the Forge/NeoForge boundary.
+    return
+}
+apply plugin: 'java'
+evaluationDependsOn(':common')
+def shared = project(':common').sourceSets.main.output
+def legacy = !fabric && srgRuntime
+def remap = fabric || legacy
+def ns = fabric ? 'intermediary' : legacy ? 'srg' : 'named'
+def mc = minecraft
+def path = fabric ? 'fabric.mod.json' : javaLevel == 17 ? 'META-INF/mods.toml' : 'META-INF/neoforge.mods.toml'
+def props = [mc: mc, modVersion: project.version.toString(), javaVersion: javaLevel,
+             packFormat: ['1.19.4':13, '1.20':15, '1.20.1':15, '1.20.2':18, '1.20.3':22, '1.20.4':22][mc] ?: 0,
+             fml: legacy ? ['1.19.4': 45, '1.20': 46, '1.20.1': 47][mc] : 1,
+             platform: legacy ? 'forge' : 'neoforge',
+             mixins: tomlMixins ? '[[mixins]]\nconfig="linux-ime-fcitx.mixins.json"' : '']
+if (!fabric) {
+    sourceSets.main.java.setSrcDirs([rootProject.file(legacy ? 'forge/src/main/java' : 'neoforge/src/main/java')])
+    sourceSets.main.resources.setSrcDirs([rootProject.file('forge/src/main/resources')])
+    // Only the marker annotation is used. 1.20.1 NeoForge still uses the Forge package.
+    dependencies {
+        if (legacy) compileOnly('net.minecraftforge:javafmllanguage:1.19.4-45.4.5') { transitive = false }
+        else compileOnly('net.neoforged.fancymodloader:language-java:1.0.16') { transitive = false }
+    }
+}
+compileJava.options.release = javaLevel
+processResources {
+    inputs.properties(props)
+    filesMatching(['fabric.mod.json', 'META-INF/mods.toml', 'pack.mcmeta']) { expand props }
+    if (javaLevel == 21) {
+        exclude 'pack.mcmeta'
+        rename 'mods.toml', 'neoforge.mods.toml'
+    }
+}
+def filename = "${mod_id}-mc${mc}-${project.name}-${project.version}.jar"
+ext.releaseJar = rootProject.file("build/libs/$filename")
+jar {
+    from shared
+    from rootProject.file('LICENSE')
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    archiveFileName = filename
+    if (!remap) destinationDirectory = releaseJar.parentFile
+    if (!fabric && !tomlMixins) manifest.attributes('MixinConfigs': 'linux-ime-fcitx.mixins.json')
+}
+if (remap) {
+    def mapping = new File(cacheDir, fabric ? "maps/${mc}.jar" : "maps/$mc-mcp.jar")
+    tasks.register('remapJar', JavaExec) {
+        dependsOn jar, ':mapClient', fabric ? ':getIntermediary' : ':getSrg'
+        inputs.files(jar.archiveFile, mapping, namedJar, new File(cacheDir, "${mc}.txt"))
+        outputs.file(releaseJar)
+        classpath = remapClasspath
+        mainClass = 'linuxime.tools.Remap'
+        maxHeapSize = '1400m'
+        args ns, jar.archiveFile.get().asFile, releaseJar, new File(cacheDir, "${mc}.txt"), mapping, namedJar
+    }
+    assemble.dependsOn remapJar
+}
+tasks.register('verifyJar') {
+    dependsOn assemble
+    inputs.file(releaseJar)
+    doLast {
+        new ZipFile(releaseJar).withCloseable { zip ->
+            def names = zip.entries().collect { it.name }
+            assert names.size() == names.toSet().size()
+            assert names.intersect(['fabric.mod.json','META-INF/mods.toml','META-INF/neoforge.mods.toml']) == [path]
+            assert names.containsAll(['LICENSE','linuxime/ImeCore.class','linuxime/FcitxIntegration.class','linuxime/dbus/DBusConnection.class'])
+            assert !names.any { it.startsWith('net/minecraft/') }
+            def text = { entry -> zip.getInputStream(zip.getEntry(entry)).getText('UTF-8') }
+            def meta = text(path)
+            assert meta.contains(mc) && !meta.contains('${')
+            if (fabric) assert new JsonSlurper().parseText(meta).depends.minecraft == "=$mc"
+            else {
+                assert names.contains('linuxime/fml/LinuxIme.class')
+                if (javaLevel == 17) assert new JsonSlurper().parseText(text('pack.mcmeta')).pack.pack_format == props.packFormat
+                assert text(tomlMixins ? path : 'META-INF/MANIFEST.MF').contains('linux-ime-fcitx.mixins.json')
+            }
+            def config = new JsonSlurper().parseText(text('linux-ime-fcitx.mixins.json'))
+            assert config.compatibilityLevel == "JAVA_$javaLevel"
+            config.client.each { assert names.contains("linuxime/mixin/${it}.class".toString()) }
+            names.findAll { it.endsWith('.class') }.each { entry ->
+                def data = new DataInputStream(zip.getInputStream(zip.getEntry(entry)))
+                data.skipNBytes(6)
+                assert data.readUnsignedShort() == javaLevel + 44
+            }
+            println "Verified $filename ($ns, Java $javaLevel)"
+        }
+    }
+}
+check.dependsOn verifyJar

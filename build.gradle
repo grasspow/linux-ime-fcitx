@@ -1,40 +1,100 @@
-plugins {
-    // see https://fabricmc.net/develop/ for new versions
-    id 'net.fabricmc.fabric-loom' version '1.17-SNAPSHOT' apply false
-    // see https://projects.neoforged.net/neoforged/moddevgradle for new versions
-    id 'net.neoforged.moddev' version '2.0.152' apply false
+plugins { id 'base' }
+
+allprojects {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net'; content { includeGroup 'net.fabricmc' } }
+        maven { url = 'https://maven.minecraftforge.net'; content { includeGroup 'net.minecraftforge' } }
+        maven { url = 'https://maven.neoforged.net/releases'; content { includeGroup 'net.neoforged.fancymodloader' } }
+        mavenCentral()
+        maven { url = 'https://libraries.minecraft.net'; content { includeGroup 'com.mojang' } }
+    }
+    plugins.withId('java') {
+        java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+        tasks.withType(JavaCompile).configureEach {
+            options.encoding = 'UTF-8'
+            options.compilerArgs.add('-proc:none')
+        }
+    }
 }
 
-// Deploy the universal jar into the local dev clients' mods directories.
+def versions = file('gradle/minecraft.lock').readLines().findAll { it && !it.startsWith('#') }
+        .collectEntries { line -> def row = line.tokenize(); [(row[0]): row.tail()] }
+def mc = providers.gradleProperty('mc').getOrElse('1.21.1')
+if (!versions.containsKey(mc)) throw new GradleException("Unknown MC release: $mc")
+def since = { String v -> versions.keySet().toList().indexOf(mc) >= versions.keySet().toList().indexOf(v) }
+ext.minecraft = mc
+ext.javaLevel = since('1.20.5') ? 21 : 17
+ext.events = since('1.21.9')
+ext.deltaTracker = since('1.21')
+ext.forgeFamily = since('1.20.1') ? 'neoforge' : 'forge'
+ext.srgRuntime = !since('1.20.2')
+ext.tomlMixins = since('1.20.3')
+ext.cacheDir = file(providers.gradleProperty('mcCache').getOrElse("${gradle.gradleUserHomeDir}/caches/linux-ime-fcitx"))
+ext.namedJar = file("$buildDir/minecraft/$mc-named.jar")
+
+def pinned = versions[mc]
+def fetch = { String taskName, String url, String relative, String hash ->
+    def dest = file("$cacheDir/$relative")
+    tasks.register(taskName) {
+        inputs.property('expected', hash)
+        doLast {
+            def matches = { File candidate ->
+                if (!candidate.isFile()) return false
+                def digest = java.security.MessageDigest.getInstance(hash.size() == 40 ? 'SHA-1' : 'SHA-256')
+                candidate.withInputStream { stream -> stream.eachByte(65536) { bytes, n -> digest.update(bytes, 0, n) } }
+                digest.digest().encodeHex().toString() == hash
+            }
+            if (matches(dest)) return
+            if (gradle.startParameter.offline) throw new GradleException("Missing or invalid offline input: $dest")
+            dest.parentFile.mkdirs()
+            def tmp = File.createTempFile('download-', '.part', dest.parentFile)
+            try {
+                new URI(url).toURL().withInputStream { input -> tmp.withOutputStream { it << input } }
+                if (!matches(tmp)) throw new GradleException("Digest mismatch for $url")
+                java.nio.file.Files.move(tmp.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } finally { tmp.delete() }
+        }
+    }
+}
+fetch('getClient', "https://piston-data.mojang.com/v1/objects/${pinned[0]}/client.jar", "${mc}.jar", pinned[0])
+fetch('getMojmap', "https://piston-data.mojang.com/v1/objects/${pinned[1]}/client.txt", "${mc}.txt", pinned[1])
+fetch('getIntermediary', "https://maven.fabricmc.net/net/fabricmc/intermediary/$mc/intermediary-$mc-v2.jar", "maps/${mc}.jar", pinned[2])
+if (srgRuntime) fetch('getSrg', "https://maven.minecraftforge.net/de/oceanlabs/mcp/mcp_config/$mc/mcp_config-${mc}.zip", "maps/$mc-mcp.jar", pinned[3])
+
+evaluationDependsOn(':build-logic')
+ext.remapClasspath = project(':build-logic').sourceSets.main.runtimeClasspath
+tasks.register('mapClient', JavaExec) {
+    dependsOn 'getClient', 'getMojmap'
+    inputs.files("$cacheDir/${mc}.jar", "$cacheDir/${mc}.txt")
+    outputs.file(namedJar)
+    classpath = remapClasspath
+    mainClass = 'linuxime.tools.Remap'
+    maxHeapSize = '1800m'
+    args 'named', "$cacheDir/${mc}.jar", namedJar, "$cacheDir/${mc}.txt"
+}
+
+tasks.register('listTargets') {
+    doLast { versions.keySet().each { println it } }
+}
+
+tasks.register('verifyJars') {
+    group = 'verification'
+    dependsOn ':fabric:verifyJar', ":${forgeFamily}:verifyJar", ':common:coreTest'
+}
+build.dependsOn verifyJars
+
 tasks.register('deploy') {
-    group = 'mod'
-    description = 'Copy the universal jar into 26.1.2 and 26.2 dev clients (Fabric + NeoForge).'
-
-    dependsOn project('universal').tasks.named('universalJar')
-
+    group = 'distribution'
+    dependsOn 'verifyJars'
     doLast {
-        def versionsDir = providers.gradleProperty('versionsDir')
-                .getOrElse('/mnt/media/game/mc/main/.minecraft_dev/versions')
-
-        def jarFile = project('universal').tasks.named('universalJar').get()
-                .archiveFile.get().asFile
-
-        def targets = [
-                '26.1.2-Fabric'  : new File(versionsDir, '26.1.2-Fabric/mods'),
-                '26.1.2-NeoForge': new File(versionsDir, '26.1.2-NeoForge/mods'),
-                '26.2-Fabric'    : new File(versionsDir, '26.2-Fabric/mods'),
-                '26.2-NeoForge'  : new File(versionsDir, '26.2-NeoForge/mods'),
-        ]
-
-        targets.each { name, modsDir ->
-            if (!modsDir.exists()) {
-                throw new GradleException("mods dir not found for ${name}: ${modsDir}")
-            }
-            project.copy {
-                from jarFile
-                into modsDir
-            }
-            println("deploy ${jarFile.name} -> ${modsDir}")
+        def versionsDir = file(providers.gradleProperty('versionsDir').getOrElse('/mnt/media/game/mc/main/.minecraft_dev/versions'))
+        ['fabric', forgeFamily].each { loader ->
+            def label = [fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge'][loader]
+            def instance = new File(versionsDir, "$mc-$label")
+            if (instance.isDirectory()) {
+                copy { from project(":$loader").releaseJar; into new File(instance, 'mods') }
+                println "Deployed $loader to $instance"
+            } else println "Skipping absent instance: $instance"
         }
     }
 }
