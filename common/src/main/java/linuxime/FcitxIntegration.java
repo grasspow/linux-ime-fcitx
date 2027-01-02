@@ -36,10 +36,11 @@ public final class FcitxIntegration {
 
     public static boolean swallowChar() { return IME.swallowChar(); }
 
-    public static void render(GamePanel panel) {
+    public static void render(GamePanel panel) { render(panel, true); }
+    public static void render(GamePanel panel, boolean flush) {
         if (panel == null) return;
         IME.render(target(), panel);
-        panel.flush();
+        if (flush) panel.flush();
     }
 
     private static ImeCore.TextTarget target() {

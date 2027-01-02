@@ -12,6 +12,8 @@ def templates = tasks.register('generateRenderHooks', Sync) {
         hudBody:    'linuxime.FcitxIntegration.render(linuxime.PanelRenderer.create())',
         // 1.19.4 render(float, long, boolean) needs the extra long param; others have (T, boolean)
         renderExtraParams: pose ? 'long time, ' : '',
+        // 1.19.4 uses PoseStack which has no disableScissor(); 1.20+ GuiGraphics does
+        disableScissor: pose ? '' : 'graphics.disableScissor(); ',
     ]
     inputs.properties(types)
     from('src/templates') { filter { line -> types.inject(line) { s, e -> s.replace('${' + e.key + '}', e.value) } } }
