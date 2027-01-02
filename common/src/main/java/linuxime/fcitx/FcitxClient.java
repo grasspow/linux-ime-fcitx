@@ -12,7 +12,7 @@ import linuxime.dbus.DBusConnection;
 import linuxime.dbus.Message;
 import linuxime.dbus.Out;
 
-public final class FcitxClient {
+public final class FcitxClient implements InputContext {
     public static final String DEST = "org.freedesktop.portal.Fcitx";
     public static final String CREATE_PATH = "/org/freedesktop/portal/inputmethod";
     public static final String CREATE_IFACE = "org.fcitx.Fcitx.InputMethod1";
