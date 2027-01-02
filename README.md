@@ -22,7 +22,7 @@
 ## 安装与使用
 
 1. 安装与 Minecraft 版本匹配的 Fabric Loader 或 NeoForge。使用 Fabric 时还需安装 Fabric API。
-2. 把 `linux-ime-fcitx-mc26.x-<version>.jar` 放进游戏实例的 `mods` 目录。
+2. 把 `linux-ime-fcitx-mc26.1.2-26.2-<version>.jar` 放进游戏实例的 `mods` 目录。
 3. 启动游戏，打开聊天框或告示牌编辑界面，按 **右 Shift** 开启输入法，再按一次关闭。可在游戏的按键设置中更改快捷键。
 
 切换时，游戏会短暂显示输入法状态。若提示 `keyboard-us`，说明 Fcitx 当前使用美式键盘布局。请在 Fcitx 中切换到包含目标输入法的分组，并选中对应的输入法（如 Rime）。
@@ -79,7 +79,7 @@ universal/build.gradle        合并 jar + verifyUniversalJar
 ## 致谢
 
 本分支基于 [aningQwQ/linux-ime-fcitx](https://github.com/aningQwQ/linux-ime-fcitx) 开发。
-在此基础上，`26.x` 分支扩展了 NeoForge 支持，新增了可自定义的输入法切换键和状态提示。
+在此基础上，`26.1.2-26.2` 分支扩展了 NeoForge 支持，新增了可自定义的输入法切换键和状态提示。
 
 ## 许可证
 
