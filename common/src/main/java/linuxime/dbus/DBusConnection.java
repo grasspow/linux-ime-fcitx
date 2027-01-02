@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
+import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.SocketChannel;
 import java.nio.file.Files;
@@ -125,26 +126,27 @@ public final class DBusConnection {
         this.signalListeners.add(l);
     }
 
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
+    // On JDK 17 the Channels stream adapters share the channel's blockingLock.
+    // Once the reader is waiting for a reply, a stream write would deadlock.
+    // SocketChannel itself allows one reader and one writer concurrently.
+    private synchronized void writeMessage(byte[] message) throws IOException {
+        ByteBuffer buffer = ByteBuffer.wrap(message);
+        while (buffer.hasRemaining()) channel.write(buffer);
+    }
+
     public Message call(String dest, String path, String iface, String member, String signature, Consumer<Out> args) throws IOException {
         int mySerial = this.serial.getAndIncrement();
-        LinkedBlockingQueue q = new LinkedBlockingQueue();
-        this.pending.put(mySerial, q);
+        LinkedBlockingQueue<Message> q = new LinkedBlockingQueue<>();
         byte[] body = this.buildBody(signature, args);
         byte[] msg = this.buildMessage(1, 0, mySerial, path, iface, member, dest, null, signature, body);
-        this.out.write(msg);
-        this.out.flush();
+        this.pending.put(mySerial, q);
         try {
-            Message ret;
-            Message message = ret = (Message)q.poll(5L, TimeUnit.SECONDS);
-            return message;
+            writeMessage(msg);
+            return q.poll(5L, TimeUnit.SECONDS);
         }
         catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            Message message = null;
-            return message;
+            return null;
         }
         finally {
             this.pending.remove(mySerial);
@@ -276,8 +278,7 @@ public final class DBusConnection {
         int type = errName == null ? 2 : 3;
         byte[] msg = this.buildMessage(type, 0, mySerial, null, null, null, call.sender, null, signature, new byte[0]);
         msg = this.injectReplySerial(msg, call.serial, errName);
-        this.out.write(msg);
-        this.out.flush();
+        this.writeMessage(msg);
     }
 
     private byte[] injectReplySerial(byte[] msg, int replySerial, String errName) {
@@ -399,4 +400,3 @@ public final class DBusConnection {
         return b;
     }
 }
-
