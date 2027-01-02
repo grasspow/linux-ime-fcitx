@@ -1,6 +1,7 @@
 package linuxime;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
 
@@ -10,7 +11,14 @@ public record PanelRenderer(GuiGraphics graphics) implements GamePanel {
     }
 
     public void text(String text, int x, int y, int color) {
-        graphics.drawString(Minecraft.getInstance().font, text, x, y, color, false);
+        // SEE_THROUGH disables the depth test so the panel text always renders
+        // above items, blocks, and any other geometry already in the depth buffer.
+        Minecraft.getInstance().font.drawInBatch(
+            text, x, y, color, false,
+            graphics.pose().last().pose(),
+            graphics.bufferSource(),
+            Font.DisplayMode.SEE_THROUGH,
+            0, 0xF000F0);
     }
 
     /** Create a fresh GuiGraphics for the top-layer panel and flush it when done. */

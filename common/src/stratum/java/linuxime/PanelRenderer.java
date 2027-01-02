@@ -22,7 +22,14 @@ public record PanelRenderer(GuiGraphics graphics) implements GamePanel {
     }
 
     public void text(String text, int x, int y, int color) {
-        graphics.drawString(Minecraft.getInstance().font, text, x, y, color, false);
+        // SEE_THROUGH disables the depth test so the panel text always renders
+        // above items and any other geometry in the depth buffer.
+        Minecraft.getInstance().font.drawInBatch(
+            text, x, y, color, false,
+            graphics.pose().last().pose(),
+            graphics.bufferSource(),
+            net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH,
+            0, 0xF000F0);
     }
 
     public static PanelRenderer create() {
