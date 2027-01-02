@@ -1,5 +1,13 @@
 # 分支详情
 
+## 文档索引
+
+| 文件 | 内容 |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 原理与实现：D-Bus 架构、Mixin 注入链、各版本 API 差异 |
+| [BACKPORT_FEASIBILITY.md](BACKPORT_FEASIBILITY.md) | 向下适配可行性分析（1.12.2–26.2 版本矩阵、硬约束） |
+| [MULTILOADER_MIGRATION_PLAN.md](MULTILOADER_MIGRATION_PLAN.md) | 26.1.2-26.2 多加载器迁移实施记录 |
+
 ## 26.1.2-26.2
 
 ### 支持范围
