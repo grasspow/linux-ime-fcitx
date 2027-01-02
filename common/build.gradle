@@ -2,24 +2,16 @@ plugins { id 'java-library' }
 
 def pose = minecraft == '1.19.4'
 def templates = tasks.register('generateRenderHooks', Sync) {
-    // Each placeholder is a single-line token so the line-by-line filter works correctly.
-    // hudMethod: method descriptor; hudAtValue: @At target; hudSig/hudBody: locals + call
+    // ${deltaType}: render() first-param type; ${hudBody}: panel creation expression
     def types = [
         graphics:   pose ? 'com.mojang.blaze3d.vertex.PoseStack' : 'net.minecraft.client.gui.GuiGraphics',
         deltaType:  deltaTracker ? 'net.minecraft.client.DeltaTracker' : 'float',
         screenRender: events ? 'renderWithTooltipAndSubtitles' : 'renderWithTooltip',
-        // 1.19.4: inject after ToastComponent.render(PoseStack); locals in slot order after ci:
-        //   int, int, Window, Matrix4f, PoseStack(outer), PoseStack(GUI)
-        // 1.20–1.21.5:  inject before GuiGraphics.flush(); locals after ci: GuiGraphics
-        // 1.21.6+:      same flush injection; PanelRenderer.nextStratum() handles layering
-        hudMethod:  pose ? '"render(FJZ)V"' : '"render"',
-        hudAtValue: pose ? '"INVOKE", target = "Lnet/minecraft/client/gui/components/toasts/ToastComponent;render(Lcom/mojang/blaze3d/vertex/PoseStack;)V", shift = org.spongepowered.asm.mixin.injection.At.Shift.AFTER'
-                        : '"INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;flush()V"',
-        // Eager Groovy GString: ${deltaType} resolved now, no second-pass filter needed.
-        hudSig:     pose ? 'float p1, long p2, boolean p3, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci, int v1, int v2, com.mojang.blaze3d.platform.Window w, org.joml.Matrix4f mx, com.mojang.blaze3d.vertex.PoseStack ps1, com.mojang.blaze3d.vertex.PoseStack ps2'
-                        : "${deltaTracker ? 'net.minecraft.client.DeltaTracker' : 'float'} delta, boolean bl, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci, net.minecraft.client.gui.GuiGraphics graphics",
-        hudBody:    pose ? 'linuxime.FcitxIntegration.render(new linuxime.PanelRenderer(ps2))'
-                        : 'linuxime.FcitxIntegration.render(new linuxime.PanelRenderer(graphics))',
+        // All versions: inject at GameRenderer.render TAIL; each PanelRenderer.create()
+        // allocates a new GuiGraphics and flush() submits it as a top-layer batch.
+        hudBody:    'linuxime.FcitxIntegration.render(linuxime.PanelRenderer.create())',
+        // 1.19.4 render(float, long, boolean) needs the extra long param; others have (T, boolean)
+        renderExtraParams: pose ? 'long time, ' : '',
     ]
     inputs.properties(types)
     from('src/templates') { filter { line -> types.inject(line) { s, e -> s.replace('${' + e.key + '}', e.value) } } }

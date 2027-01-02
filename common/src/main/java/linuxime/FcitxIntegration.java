@@ -36,7 +36,11 @@ public final class FcitxIntegration {
 
     public static boolean swallowChar() { return IME.swallowChar(); }
 
-    public static void render(ImeCore.Panel panel) { IME.render(target(), panel); }
+    public static void render(GamePanel panel) {
+        if (panel == null) return;
+        IME.render(target(), panel);
+        panel.flush();
+    }
 
     private static ImeCore.TextTarget target() {
         Screen screen = Minecraft.getInstance().screen;

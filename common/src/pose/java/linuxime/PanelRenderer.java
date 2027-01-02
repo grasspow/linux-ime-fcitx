@@ -11,4 +11,8 @@ public record PanelRenderer(PoseStack pose) implements GamePanel {
     public void text(String text, int x, int y, int color) {
         Minecraft.getInstance().font.drawShadow(pose, text, x, y, color);
     }
+    /** In 1.19.4 the PoseStack is from the active render frame; no extra flush needed. */
+    public static PanelRenderer create() {
+        return new PanelRenderer(new PoseStack());
+    }
 }
