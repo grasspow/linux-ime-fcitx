@@ -1,15 +1,16 @@
 {
     "required": true,
     "package": "linuxime.mixin",
-    "compatibilityLevel": "JAVA_25",
+    "compatibilityLevel": "JAVA_${javaVersion}",
     "client": [
-        "EditBoxMixin",
-        "GuiNoticeMixin",
+        "ClientTickMixin",
+        "CreativeSearchAccessor",
+        "HudMixin",
         "KeyboardHandlerMixin",
         "MultiLineEditBoxAccessor",
-        "MultiLineEditBoxMixin",
+        "OptionsMixin",
         "ScreenRenderMixin",
-        "SignEditScreenMixin"
+        "SignAccessor"
     ],
     "injectors": {
         "defaultRequire": 1
